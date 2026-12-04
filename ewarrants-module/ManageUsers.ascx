@@ -20,6 +20,7 @@
                                 <th>Username
                                 </th>
                                 <th class="text-center">Is Admin</th>
+                                <th class="text-center">Reset 2FA</th>
                                 <th class="text-center">Delete</th>
                             </tr>
                         </thead>
@@ -33,6 +34,12 @@
                         <td class="command command-icon">
                             <asp:LinkButton ID="cmdSetAdmin" runat="server" CommandName="setadmin" CommandArgument='<%#Eval("userId") %>'>
                                 <em class="fa fa-square">&nbsp;</em>
+                            </asp:LinkButton>
+
+                        </td>
+                        <td class="command command-icon">
+                            <asp:LinkButton ID="cmdReset2FA" runat="server" CommandName="reset2fa" ToolTip="Reset 2FA" OnClientClick="return confirm('Reset two-factor authentication for this user? They will have to set up 2FA again the next time they sign in.');" CommandArgument='<%#Eval("userId") %>'>
+                                <em class="fa fa-mobile">&nbsp;</em>
                             </asp:LinkButton>
 
                         </td>
@@ -78,6 +85,7 @@
             "aoColumns": [
                 null,
                 null,
+                { "bSortable": false },
                 { "bSortable": false },
                 { "bSortable": false }
             ],

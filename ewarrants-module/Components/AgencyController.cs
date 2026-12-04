@@ -182,6 +182,31 @@ namespace tjc.Modules.eWarrants.Components
                 ctx.Execute(System.Data.CommandType.StoredProcedure, "tjc_warrant_delete_user_agency_xref", userId, agencyId);
             }
         }
+        /// <summary>
+        /// Ids of the users in this portal that have a MiniOrange 2FA registration (MOTFAUser row).
+        /// Used to show the Reset 2FA icon only where there is something to reset.
+        /// </summary>
+        public HashSet<int> Get2FAUserIds(int portalId)
+        {
+            using (IDataContext ctx = DataContext.Instance())
+            {
+                return new HashSet<int>(ctx.ExecuteQuery<int>(System.Data.CommandType.Text,
+                    "SELECT UserId FROM MOTFAUser WHERE PortalId = @0", portalId));
+            }
+        }
+        /// <summary>
+        /// Removes the user's MiniOrange 2FA registration (MOTFAUser row) so they must redo 2FA setup at next login.
+        /// MOTFASettings is portal-level configuration and is intentionally left untouched.
+        /// </summary>
+        /// <returns>Number of MOTFAUser rows removed (0 if the user had no 2FA registration).</returns>
+        public int Reset2FA(int userId, int portalId)
+        {
+            using (IDataContext ctx = DataContext.Instance())
+            {
+                return ctx.ExecuteScalar<int>(System.Data.CommandType.Text,
+                    "DELETE FROM MOTFAUser WHERE UserId = @0 AND PortalId = @1; SELECT @@ROWCOUNT;", userId, portalId);
+            }
+        }
         public void UpdateAgencyUserAdmin(AgencyUser objAgencyUser)
         {
             using (IDataContext ctx = DataContext.Instance())

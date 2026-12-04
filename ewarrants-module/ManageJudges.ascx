@@ -6,7 +6,7 @@
 <asp:UpdatePanel ID="dptUpdate" runat="server" RenderMode="Block" OnUnload="UpdatePanel_Unload">
     <ContentTemplate>
 
-        <asp:Repeater runat="server" ID="rptJudges" OnItemDataBound="rptJudges_ItemDataBound">
+        <asp:Repeater runat="server" ID="rptJudges" OnItemCommand="rptJudges_ItemCommand" OnItemCreated="rptJudges_ItemCreated" OnItemDataBound="rptJudges_ItemDataBound">
             <HeaderTemplate>
 
                 <table id="judges" summary="List of Judges" class="table table-striped">
@@ -21,6 +21,7 @@
                             </th>
                             <th class="text-center">Signature</th>
                             <th class="text-center">Initial</th>
+                            <th class="text-center">Reset 2FA</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -45,6 +46,12 @@
                         <asp:Label ID="lblInitial" runat="server"></asp:Label>
 
                     </td>
+                    <td class="command command-icon">
+                        <asp:LinkButton ID="cmdReset2FA" runat="server" CommandName="reset2fa" ToolTip="Reset 2FA" OnClientClick="return confirm('Reset two-factor authentication for this user? They will have to set up 2FA again the next time they sign in.');" CommandArgument='<%#Eval("JudgeID") %>'>
+                                <em class="fa fa-mobile">&nbsp;</em>
+                        </asp:LinkButton>
+
+                    </td>
                 </tr>
 
             </ItemTemplate>
@@ -67,6 +74,7 @@
                             <th class="text-center">Signature</th>
                             <th class="text-center">Initial</th>
                             <th class="text-center">Approved</th>
+                            <th class="text-center">Reset 2FA</th>
                             <th>&nbsp;</th>
 
                         </tr>
@@ -90,6 +98,13 @@
                     <td class="command command-icon" id="approveField" runat="server">
                         <asp:LinkButton ID="cmdApprove" runat="server" CommandName="approve" CommandArgument='<%#Eval("JudgeID") %>'>
                                 <em class="fa fa-square">&nbsp;</em>
+                        </asp:LinkButton>
+
+                    </td>
+
+                    <td class="command command-icon">
+                        <asp:LinkButton ID="cmdReset2FA" runat="server" CommandName="reset2fa" ToolTip="Reset 2FA" OnClientClick="return confirm('Reset two-factor authentication for this user? They will have to set up 2FA again the next time they sign in.');" CommandArgument='<%#Eval("JudgeID") %>'>
+                                <em class="fa fa-mobile">&nbsp;</em>
                         </asp:LinkButton>
 
                     </td>
@@ -139,6 +154,7 @@
                 null,
                 null,
                 { "bSortable": false },
+                { "bSortable": false },
                 { "bSortable": false }
             ],
             "bStateSave": true,
@@ -152,6 +168,7 @@
                 null,
                 null,
                 null,
+                { "bSortable": false },
                 { "bSortable": false },
                 { "bSortable": false },
                 { "bSortable": false },

@@ -38,6 +38,7 @@ namespace tjc.Modules.eWarrants
     public partial class ManageJudges : ewarrantsModuleBase
     {
         private readonly INavigationManager _navigationManager;
+        private System.Collections.Generic.HashSet<int> tfaUserIds = new System.Collections.Generic.HashSet<int>();
         public ManageJudges()
         {
             _navigationManager = DependencyProvider.GetRequiredService<INavigationManager>();
@@ -65,13 +66,14 @@ namespace tjc.Modules.eWarrants
         private void BindData()
         {
             var ctl = new JudgeController();
+            tfaUserIds = new AgencyController().Get2FAUserIds(PortalId);
             rptJudges.DataSource = ctl.GetJudges(ModuleId);
             rptJudges.DataBind();
         }
         private void BindAdminData()
         {
             var ctl = new JudgeController();
-
+            tfaUserIds = new AgencyController().Get2FAUserIds(PortalId);
             rptAdminJudges.DataSource = ctl.GetJudges(ModuleId);
             rptAdminJudges.DataBind();
         }
@@ -113,6 +115,37 @@ namespace tjc.Modules.eWarrants
             MethodInfo methodInfo = typeof(ScriptManager).GetMethods(BindingFlags.NonPublic | BindingFlags.Instance).Where(i => i.Name.Equals("System.Web.UI.IScriptManagerInternal.RegisterUpdatePanel")).First();
             methodInfo.Invoke(ScriptManager.GetCurrent(Page), new object[] { sender as UpdatePanel });
         }
+        private void Reset2FA(int judgeId)
+        {
+            UserInfo objUser = UserController.GetUserById(PortalId, judgeId);
+            if (objUser == null)
+            {
+                DotNetNuke.UI.Skins.Skin.AddModuleMessage(this, "Unable to retrieve user information", DotNetNuke.UI.Skins.Controls.ModuleMessage.ModuleMessageType.RedError);
+                return;
+            }
+            var ctl = new AgencyController();
+            int removed = ctl.Reset2FA(judgeId, PortalId);
+            if (removed > 0)
+                DotNetNuke.UI.Skins.Skin.AddModuleMessage(this, "Two-factor authentication was reset for " + objUser.DisplayName + ". They will be prompted to set it up again at their next sign-in.", DotNetNuke.UI.Skins.Controls.ModuleMessage.ModuleMessageType.GreenSuccess);
+            else
+                DotNetNuke.UI.Skins.Skin.AddModuleMessage(this, objUser.DisplayName + " has no two-factor registration to reset.", DotNetNuke.UI.Skins.Controls.ModuleMessage.ModuleMessageType.BlueInfo);
+        }
+        protected void rptJudges_ItemCreated(object sender, RepeaterItemEventArgs e)
+        {
+            if (e.Item.ItemType == ListItemType.Item || e.Item.ItemType == ListItemType.AlternatingItem)
+            {
+                var sm = ScriptManager.GetCurrent(Page);
+                sm.RegisterAsyncPostBackControl((LinkButton)e.Item.FindControl("cmdReset2FA"));
+            }
+        }
+        protected void rptJudges_ItemCommand(object source, RepeaterCommandEventArgs e)
+        {
+            if (e.CommandName.ToLower() == "reset2fa")
+            {
+                Reset2FA(System.Convert.ToInt32(e.CommandArgument));
+                BindData();
+            }
+        }
         protected void rptAdminJudges_ItemCreated(object sender, RepeaterItemEventArgs e)
         {
             if (e.Item.ItemType == ListItemType.Item || e.Item.ItemType == ListItemType.AlternatingItem)
@@ -123,6 +156,7 @@ namespace tjc.Modules.eWarrants
                 LinkButton cmdApprove = (LinkButton)item.FindControl("cmdApprove");
                 sm.RegisterAsyncPostBackControl(cmdDelete);
                 sm.RegisterAsyncPostBackControl(cmdApprove);
+                sm.RegisterAsyncPostBackControl((LinkButton)item.FindControl("cmdReset2FA"));
             }
         }
         protected void rptAdminJudges_ItemDataBound(object sender, RepeaterItemEventArgs e)
@@ -134,6 +168,9 @@ namespace tjc.Modules.eWarrants
                 Label lblSignature = (Label)item.FindControl("lblSignature");
                 Label lblInitial = (Label)item.FindControl("lblInitial");
                 LinkButton cmdApprove = (LinkButton)item.FindControl("cmdApprove");
+                LinkButton cmdReset2FA = (LinkButton)item.FindControl("cmdReset2FA");
+                // only offer the reset when a 2FA registration exists; chief judges cannot reset their own
+                cmdReset2FA.Visible = tfaUserIds.Contains(objJudge.JudgeID) && objJudge.JudgeID != UserId;
 
                 cmdApprove.Text = "<em class='fa fa-square'>&nbsp;</em>";
                 cmdApprove.CommandName = "approve";
@@ -175,6 +212,12 @@ namespace tjc.Modules.eWarrants
                 BindAdminData();
             }
 
+            if (e.CommandName.ToLower() == "reset2fa")
+            {
+                Reset2FA(_judgeId);
+                BindAdminData();
+            }
+
             if (e.CommandName.ToLower() == "delete")
             {
                 var ctl = new JudgeController();
@@ -189,6 +232,8 @@ namespace tjc.Modules.eWarrants
                 RepeaterItem item = e.Item;
                 Judge objJudge = (Judge)e.Item.DataItem;
                 HyperLink lnkEdit = (HyperLink)item.FindControl("lnkEdit");
+                // only offer the reset when the judge actually has a 2FA registration
+                item.FindControl("cmdReset2FA").Visible = tfaUserIds.Contains(objJudge.JudgeID);
                 Label lblSignature = (Label)item.FindControl("lblSignature");
                 Label lblInitial = (Label)item.FindControl("lblInitial");
                 lblSignature.Text = "<em class='fa fa-square'>&nbsp;</em>";

@@ -41,6 +41,7 @@ namespace tjc.Modules.eWarrants
         private Agency objAgency = new Agency();
         private AgencyUserListItem objAgencyUser = new AgencyUserListItem();
         public string ModuleTitle;
+        private System.Collections.Generic.HashSet<int> tfaUserIds = new System.Collections.Generic.HashSet<int>();
         private readonly INavigationManager _navigationManager;
         public ManageAgencyUsers()
         {
@@ -63,6 +64,7 @@ namespace tjc.Modules.eWarrants
         private void BindData()
         {
             var ctl = new AgencyController();
+            tfaUserIds = ctl.Get2FAUserIds(PortalId);
             rptUsers.DataSource = ctl.GetAgencyUsers(agencyId);
             rptUsers.DataBind();
         }
@@ -158,6 +160,23 @@ namespace tjc.Modules.eWarrants
                 Response.Redirect(url, true);
             }
 
+            if (e.CommandName.ToLower() == "reset2fa")
+            {
+                UserInfo objUser = UserController.GetUserById(PortalId, userId);
+                if (objUser == null)
+                {
+                    DotNetNuke.UI.Skins.Skin.AddModuleMessage(this, "Unable to retrieve user information", DotNetNuke.UI.Skins.Controls.ModuleMessage.ModuleMessageType.RedError);
+                    return;
+                }
+                var ctl = new AgencyController();
+                int removed = ctl.Reset2FA(userId, PortalId);
+                BindData();
+                if (removed > 0)
+                    DotNetNuke.UI.Skins.Skin.AddModuleMessage(this, "Two-factor authentication was reset for " + objUser.DisplayName + ". They will be prompted to set it up again at their next sign-in.", DotNetNuke.UI.Skins.Controls.ModuleMessage.ModuleMessageType.GreenSuccess);
+                else
+                    DotNetNuke.UI.Skins.Skin.AddModuleMessage(this, objUser.DisplayName + " has no two-factor registration to reset.", DotNetNuke.UI.Skins.Controls.ModuleMessage.ModuleMessageType.BlueInfo);
+            }
+
             if (e.CommandName.ToLower() == "delete")
             {
                 if (userId == UserId)
@@ -182,6 +201,7 @@ namespace tjc.Modules.eWarrants
                 LinkButton cmdDelete = (LinkButton)item.FindControl("cmdDelete");
                 LinkButton cmdSetAdmin = (LinkButton)item.FindControl("cmdSetAdmin");
                 sm.RegisterAsyncPostBackControl(cmdDelete);
+                sm.RegisterAsyncPostBackControl((LinkButton)item.FindControl("cmdReset2FA"));
                 sm.RegisterAsyncPostBackControl(cmdSetAdmin);
             }
 
@@ -196,6 +216,9 @@ namespace tjc.Modules.eWarrants
                 LinkButton cmdPasswordReset = (LinkButton)item.FindControl("cmdPasswordReset");
                 LinkButton cmdEmailEdit = (LinkButton)item.FindControl("cmdEmailEdit");
                 LinkButton cmdSetAdmin = (LinkButton)item.FindControl("cmdSetAdmin");
+                LinkButton cmdReset2FA = (LinkButton)item.FindControl("cmdReset2FA");
+                // only offer the reset when the user actually has a 2FA registration
+                cmdReset2FA.Visible = tfaUserIds.Contains(objUser.UserID);
                 if (objUser.IsAdmin)
                 {
                     cmdSetAdmin.Text = "<em class='fa fa-check-square'>&nbsp;</em>";
@@ -213,6 +236,7 @@ namespace tjc.Modules.eWarrants
                     cmdPasswordReset.Visible = false;
                     cmdDelete.Visible = false;
                     cmdEmailEdit.Visible = false;
+                    cmdReset2FA.Visible = false;
                 }
             }
 
