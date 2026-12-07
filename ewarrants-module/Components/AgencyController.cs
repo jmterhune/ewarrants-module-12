@@ -203,8 +203,12 @@ namespace tjc.Modules.eWarrants.Components
         {
             using (IDataContext ctx = DataContext.Instance())
             {
-                return ctx.ExecuteScalar<int>(System.Data.CommandType.Text,
-                    "DELETE FROM MOTFAUser WHERE UserId = @0 AND PortalId = @1; SELECT @@ROWCOUNT;", userId, portalId);
+                int existing = ctx.ExecuteScalar<int>(System.Data.CommandType.Text,
+                    "SELECT COUNT(*) FROM MOTFAUser WHERE UserId = @0 AND PortalId = @1", userId, portalId);
+                if (existing > 0)
+                    ctx.Execute(System.Data.CommandType.Text,
+                        "DELETE FROM MOTFAUser WHERE UserId = @0 AND PortalId = @1", userId, portalId);
+                return existing;
             }
         }
         public void UpdateAgencyUserAdmin(AgencyUser objAgencyUser)
