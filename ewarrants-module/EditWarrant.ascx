@@ -50,6 +50,7 @@
         <div class="dnnFormItem">
             <dnn:label id="lblOffenseType" runat="server" controlname="rblOffenseType" text="Division Type" suffix=":" cssclass="dnnFormRequired" helptext="Select Division Type"></dnn:label>
             <asp:RadioButtonList ID="rblOffenseType" OnDataBound="rblOffenseType_DataBound" runat="server" RepeatDirection="Horizontal" CssClass="dnnFormRadioButtons" RepeatColumns="4" RepeatLayout="Flow"></asp:RadioButtonList>
+            <a href="#" id="lnkMajorCrime" class="btn btn-info btn-sm" role="button" style="clear: both; margin-left: 33.7%; margin-top: 6px;">View Major Crime Offenses</a>
             <asp:RequiredFieldValidator ID="valOffenseType" ControlToValidate="rblOffenseType"
                 CssClass="dnnFormMessage dnnFormError" Display="Dynamic" ErrorMessage="You must select an Division Type" runat="server" />
         </div>
@@ -152,6 +153,78 @@
         </li>
     </ul>
 </div>
+<style>
+    #majorCrimeModal .modal-dialog { display: flex; align-items: center; min-height: calc(100% - 60px); }
+    #majorCrimeModal .modal-content { width: 100%; }
+</style>
+<div class="modal" id="majorCrimeModal" tabindex="-1" role="dialog" aria-labelledby="majorCrimeModalTitle" aria-hidden="true">
+<div class="modal-dialog modal-lg" role="document">
+<div class="modal-content">
+<div class="modal-header">
+    <h5 class="modal-title" id="majorCrimeModalTitle">Major Crime Offenses</h5>
+    <button type="button" class="close majorCrimeClose" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+</div>
+<div class="modal-body">
+    <p>Review the offenses below, as listed in <a href="https://www.jud12.flcourts.org/Documents/Administrative-Orders/Administrative-Order-Viewer/aid/710" target="_blank" rel="noopener noreferrer">AO 2026-17a.3</a>, to determine whether this warrant qualifies as a Major Crime.</p>
+    <table class="table table-striped table-bordered">
+        <caption class="sr-only visually-hidden">Major Crime offenses and Florida Statutes listed in AO 2026-17a.3</caption>
+        <thead>
+            <tr>
+                <th scope="col">Categories of Offenses</th>
+                <th scope="col">Florida Statute</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>1. Homicide offenses, including attempts, solicitation, and conspiracy.<br />
+                    Includes: DUI manslaughter; BUI manslaughter; Leaving the scene of a crash involving death</td>
+                <td>&sect;782.04, &sect;782.07, &sect;782.051, &amp; &sect;782.071; &sect;316.193(3); &sect;327.35(3); &sect;316.027(2)(c)</td>
+            </tr>
+            <tr>
+                <td>2. Sexual battery and attempted sexual battery</td>
+                <td>&sect;794.011</td>
+            </tr>
+            <tr>
+                <td>3. Lewd or Lascivious offenses, limited to offenses classified as second-degree felonies or higher</td>
+                <td>&sect;800.04</td>
+            </tr>
+            <tr>
+                <td>4. Child Pornography / Sexual Performance by a Child</td>
+                <td>&sect;827.071</td>
+            </tr>
+            <tr>
+                <td>5. Aggravated Child Abuse</td>
+                <td>&sect;827.03(2)(a)-(b)</td>
+            </tr>
+            <tr>
+                <td>6. Armed Robbery and Home-Invasion Robbery</td>
+                <td>&sect;812.13(2)(a)-(b) and &sect;812.135</td>
+            </tr>
+            <tr>
+                <td>7. Aggravated Battery with a Firearm</td>
+                <td>&sect;784.045</td>
+            </tr>
+            <tr>
+                <td>8. Carjacking</td>
+                <td>&sect;812.133</td>
+            </tr>
+            <tr>
+                <td>9. Kidnapping</td>
+                <td>&sect;787.01</td>
+            </tr>
+            <tr>
+                <td>10. Arson of a Dwelling or Occupied Structure</td>
+                <td>&sect;806.01(1)</td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+<div class="modal-footer">
+    <button type="button" class="btn btn-primary majorCrimeClose">Close</button>
+</div>
+</div>
+</div>
+</div>
 <script type="text/javascript">
     var moduleId = <%=ModuleId%>;
     var submit = 0;
@@ -240,6 +313,14 @@
             return true;
         });
 
+        $("#majorCrimeModal").appendTo("body");
+        $(".majorCrimeClose").click(function () { $("#majorCrimeModal").modal("hide"); });
+        $("#lnkMajorCrime").click(function (e) {
+            e.preventDefault();
+            ShowMajorCrimeOffenses();
+        });
+        AlignMajorCrimeButton();
+        $(window).on("load resize", AlignMajorCrimeButton);
         $(".tjcShowText").click(function (e) { $(".tjcToggleDisplay").toggle(); });
         var pickupOrder = $("[id*=rblWarrantType] input[value=" + 3 + "]");
         var warrantTypes = $("[id*=rblWarrantType] input[value=" + 1 + "]");
@@ -248,6 +329,9 @@
             $('#<%= rblOffenseType.ClientID%> input:disabled').prop("checked", false);
         });
         $("#<%=rblOffenseType.ClientID%> input").click(function () {
+            if (/major crime/i.test($("label[for='" + this.id + "']").text())) {
+                ShowMajorCrimeOffenses();
+            }
             $('#<%= rblWarrantType.ClientID%> input:checked').prop("checked", false);
             $(".warrant-included").show();
             $(".warrant-included input").prop("checked", false);
@@ -326,6 +410,16 @@
         $('#<%= rblWarrantType.ClientID%> input:checked').prop("checked", false);
         $(".tjcToggleJudgeList").hide();
         FillJudges();
+    }
+    function AlignMajorCrimeButton() {
+        var btn = $("#lnkMajorCrime");
+        var firstOption = $("#<%=rblOffenseType.ClientID%> input").first();
+        if (firstOption.length && firstOption.is(":visible")) {
+            btn.css("margin-left", Math.max(0, firstOption.offset().left - btn.parent().offset().left) + "px");
+        }
+    }
+    function ShowMajorCrimeOffenses() {
+        $("#majorCrimeModal").modal("show");
     }
     function ShowAlert(title, text) {
         $.dnnAlert({
