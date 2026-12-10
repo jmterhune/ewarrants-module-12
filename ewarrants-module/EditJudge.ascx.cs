@@ -115,8 +115,9 @@ namespace tjc.Modules.eWarrants
                 // The upload configuration will be available in the handler
                 if (Page.IsPostBack == false)
                 {
-                    fileHandler = TemplateSourceDirectory + "/Handlers/SignatureHandler.ashx";
-                    var imageHandler = "~" + fileHandler + "?enc=";
+                    // "mid" lets SignatureHandler check this module's admin judge role (see CVE-2026-105519).
+                    fileHandler = TemplateSourceDirectory + "/Handlers/SignatureHandler.ashx?mid=" + ModuleId;
+                    var imageHandler = "~" + fileHandler + "&enc=";
                     if (JudgeId > 0)
                     {
                         var ctl = new JudgeController();

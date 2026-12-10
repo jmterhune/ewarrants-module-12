@@ -12,10 +12,19 @@ using System.Web.Script.Serialization;
 using tjc.Modules.eWarrants.Components;
 namespace tjc.Modules.eWarrants.Handlers
 {
-    public class ProcessingHandler : IHttpHandler
+    // IRequiresSessionState gives access to the session id, which names this judge's temp files.
+    public class ProcessingHandler : IHttpHandler, System.Web.SessionState.IRequiresSessionState
     {
         public void ProcessRequest(HttpContext context)
         {
+            // Code-level authorization (see CVE-2026-105519). The judge is the signed-in user, never a
+            // user id from the request.
+            UserInfo signedInUser = WarrantAccess.GetSignedInUser(context);
+            if (signedInUser == null)
+            {
+                WarrantAccess.Deny(context, false);
+                return;
+            }
             Dictionary<string, object> returnDict = new Dictionary<string, object>();
             string errors = string.Empty;
             string warrantIdString = context.Request["warrantid"];
@@ -43,9 +52,35 @@ namespace tjc.Modules.eWarrants.Handlers
                 var ctl = new WarrantController();
                 PortalSettings portalSettings = PortalSettings.Current;
                 Int32.TryParse(warrantIdString, out int warrantId);
-                Int32.TryParse(moduleIdString, out int moduleId);
-                Int32.TryParse(userIdString, out int userId);
+                int userId = signedInUser.UserID;
                 Warrant objwarrant = ctl.GetWarrant(warrantId);
+                if (objwarrant == null || !WarrantAccess.CanReviewWarrant(signedInUser, objwarrant))
+                {
+                    WarrantAccess.Deny(context, true);
+                    return;
+                }
+                // Settings come from the warrant's own module, not a module id sent by the browser.
+                int moduleId = objwarrant.ModuleID;
+                if (objwarrant.Status == WarrantStatus.Signed || objwarrant.Status == WarrantStatus.Rejected)
+                {
+                    returnDict.Add("success", "false");
+                    returnDict.Add("error", "This warrant has already been reviewed.");
+                    context.Response.Write(new JavaScriptSerializer().Serialize(returnDict));
+                    return;
+                }
+                // The signed image and the temp file must be this session's own files in the
+                // TempSession folder; never read, attach or delete any other path.
+                string sessionId = context.Session != null ? context.Session.SessionID : "";
+                string documentName = Path.GetFileName(fileName ?? "");
+                if (!string.Equals((savePath ?? "").Replace('\\', '/'), WarrantAccess.TempSessionFolder + "burned/", StringComparison.OrdinalIgnoreCase)
+                    || !WarrantAccess.IsSessionTempFile(WarrantAccess.TempSessionFolder + "burned/" + documentName, sessionId, true)
+                    || !WarrantAccess.IsSessionTempFile(tempPath, sessionId, false))
+                {
+                    WarrantAccess.Deny(context, true);
+                    return;
+                }
+                savePath = WarrantAccess.TempSessionFolder + "burned/";
+                fileName = documentName;
                 var sCtl = new SettingController();
                 Components.Setting warrantSettings = sCtl.GetSettings(moduleId);
                 if (objwarrant != null)
@@ -112,7 +147,7 @@ namespace tjc.Modules.eWarrants.Handlers
                                             fs.Close();
                                         }
                                     }
-                                    SendRPOHearingNotifications(objwarrant, fileName, RPO_DeSotoEmail, RPO_ManateeEmail, RPO_SarasotaEmail, RPO_CC_Email);
+                                    SendRPOHearingNotifications(objwarrant, physicalDocumentPath, RPO_DeSotoEmail, RPO_ManateeEmail, RPO_SarasotaEmail, RPO_CC_Email);
                                 }
                                 catch (Exception exc)
                                 {
@@ -151,7 +186,7 @@ namespace tjc.Modules.eWarrants.Handlers
                         catch (Exception exc)
                         {
                             Exceptions.LogException(exc);
-                            errors = string.Format("Error: {0} Stack Trace:{1}", exc.Message, exc.StackTrace.ToString());
+                            errors = "The warrant could not be processed. The error has been logged.";
                         }
                     }
                     else if (action == "reject")
@@ -189,7 +224,7 @@ namespace tjc.Modules.eWarrants.Handlers
                         {
 
                             Exceptions.LogException(exc);
-                            errors = string.Format("Error: {0} Stack Trace:{1}", exc.Message, exc.StackTrace.ToString());
+                            errors = "The warrant could not be processed. The error has been logged.";
                         }
                     }
                     if (errors.Length > 0)
@@ -254,9 +289,11 @@ namespace tjc.Modules.eWarrants.Handlers
             }
             catch (Exception ex)
             {
+                // Log the details; don't send exception text and stack traces to the browser.
+                Exceptions.LogException(ex);
                 returnDict.Clear();
                 returnDict.Add("success", "false");
-                returnDict.Add("error", ex.ToString());
+                returnDict.Add("error", "An unexpected error occurred. The error has been logged.");
             }
             context.Response.Cache.SetCacheability(HttpCacheability.NoCache);
             context.Response.Cache.SetNoStore();

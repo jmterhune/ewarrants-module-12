@@ -44,6 +44,10 @@ namespace tjc.Modules.eWarrants
                     if (Int32.TryParse(encrypt.QueryStringDecode(encryptedValue, objuser.Username), out int fileId))
                     {
                         Warrant objwarrant = ctl.GetWarrantByFileId(fileId);
+                        // Code-level authorization (see CVE-2026-105519): the link token alone is not
+                        // enough; only the creating officer, a sergeant in the agency or an admin.
+                        if (!WarrantAccess.CanAgencyReviewWarrant(objuser, objwarrant))
+                            throw new Exception("You do not have access to this warrant.");
                         string warrantTitle = objwarrant.Title;
                         if (objwarrant != null)
                         {
@@ -96,6 +100,10 @@ namespace tjc.Modules.eWarrants
                     if (Int32.TryParse(encrypt.QueryStringDecode(encryptedValue, objuser.Username), out int fileId))
                     {
                         Warrant objwarrant = ctl.GetWarrantByFileId(fileId);
+                        // Code-level authorization (see CVE-2026-105519): the link token alone is not
+                        // enough; only the creating officer, a sergeant in the agency or an admin.
+                        if (!WarrantAccess.CanAgencyReviewWarrant(objuser, objwarrant))
+                            throw new Exception("You do not have access to this warrant.");
                         string warrantTitle = objwarrant.Title;
                         if (objwarrant != null)
                         {

@@ -336,6 +336,7 @@
     <Compile Include="Components\Attachment.cs" />
     <Compile Include="Components\AgencyUserListItem.cs" />
     <Compile Include="Components\Encryptor.cs" />
+    <Compile Include="Components\WarrantAccess.cs" />
     <Compile Include="Components\PageManipulation.cs" />
     <Compile Include="Components\ClerkInterface\PortalDataController.cs" />
     <Compile Include="Components\scheduleAfterHoursNotifications.cs" />

@@ -32,6 +32,11 @@ namespace tjc.Modules.eWarrants.Handlers
                             throw new ArgumentException("Invalid file ID for deletion.");
 
                         ValidateAntiForgeryToken(context);
+                        // Only signature/initial images may be deleted here, and only by their
+                        // uploader, a site admin or the module's admin judge (see CVE-2026-105519).
+                        var existing = ctl.GetFile(fileId);
+                        if (existing == null || existing.FileType != FileType.nonwarrant || !CanManageSignature(context, existing))
+                            throw new HttpException(403, "Access denied.");
                         ctl.DeleteFile(fileId);
                         context.Response.ContentType = "text/plain";
                         context.Response.Write("Success");
@@ -64,6 +69,12 @@ namespace tjc.Modules.eWarrants.Handlers
                     if (!Int32.TryParse(encryptor.QueryStringDecode(encryptedValue, objUser.Username), out int fileId))
                         throw new ArgumentException("Could not convert decrypted FileID to integer.");
 
+                    // The link token alone is not enough: only the judge who owns the signature, its
+                    // uploader, a site admin or the module's admin judge may see the decrypted image.
+                    var signatureFile = ctl.GetFile(fileId);
+                    if (signatureFile == null || signatureFile.FileType != FileType.nonwarrant
+                        || !(CanManageSignature(context, signatureFile) || IsOwnSignature(fileId)))
+                        throw new HttpException(403, "Access denied.");
                     var imageData = GetImage(fileId);
                     context.Response.ContentType = "image/png";
                     context.Response.BinaryWrite(imageData);
@@ -75,12 +86,27 @@ namespace tjc.Modules.eWarrants.Handlers
                 Exceptions.LogException(ex);
                 context.Response.ContentType = "text/plain";
                 context.Response.StatusCode = ex is HttpException ? (int)((HttpException)ex).GetHttpCode() : (int)HttpStatusCode.BadRequest;
-                context.Response.Write("Error: " + ex.Message);
+                context.Response.Write(ex is HttpException ? "Error: " + ex.Message : "Error processing the request.");
                 context.Response.End();
             }
         }
 
         public bool IsReusable => false;
+
+        /// <summary>Uploader, site admin, or admin judge of the module named by "mid".</summary>
+        private bool CanManageSignature(HttpContext context, Components.File file)
+        {
+            if (file.UploadedBy == objUser.UserID || WarrantAccess.IsSiteAdmin(objUser)) return true;
+            Int32.TryParse(context.Request.Params["mid"], out int moduleId);
+            return moduleId > 0 && WarrantAccess.IsAdminJudge(objUser, moduleId);
+        }
+
+        /// <summary>True when the file is the signed-in judge's own signature or initials.</summary>
+        private bool IsOwnSignature(int fileId)
+        {
+            Judge judge = new JudgeController().GetJudge(objUser.UserID);
+            return judge != null && (judge.SignatureFileID == fileId || judge.InitialFileID == fileId);
+        }
 
         private byte[] GetImage(int id)
         {

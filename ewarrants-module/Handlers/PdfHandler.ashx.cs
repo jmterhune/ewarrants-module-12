@@ -34,6 +34,10 @@ namespace tjc.Modules.eWarrants.Handlers
                     if (Int32.TryParse(encrypt.QueryStringDecode(encryptedValue, objuser.Username), out int fileId))
                     {
                         Warrant objwarrant = ctl.GetWarrantByFileId(fileId);
+                        // Code-level authorization (see CVE-2026-105519): the link token alone is not
+                        // enough; the user must be allowed to see this warrant.
+                        if (objwarrant == null || !WarrantAccess.CanViewWarrant(objuser, objwarrant))
+                            throw new UnauthorizedAccessException("You do not have access to this warrant.");
                         string warrantTitle = objwarrant.Title;
                         if (objwarrant != null)
                         {
@@ -109,9 +113,9 @@ namespace tjc.Modules.eWarrants.Handlers
             }
             catch (Exception ex)
             {
-                context.Response.Write("<html><body><h1>Error Processing File</h2><p>An error occurred processing the requested file.</p><div style='color:red'>");
-                context.Response.Write(ex.Message);
-                context.Response.Write("</div></body></html>");
+                if (ex is UnauthorizedAccessException)
+                    context.Response.StatusCode = 403;
+                context.Response.Write("<html><body><h1>Error Processing File</h1><p>An error occurred processing the requested file.</p></body></html>");
                 DotNetNuke.Services.Exceptions.Exceptions.LogException(ex);
             }
 

@@ -88,6 +88,18 @@ namespace tjc.Modules.eWarrants.Components
             return attachments;
         }
 
+        /// <summary>Every warrant link for an attachment (used to authorize viewing it).</summary>
+        public IEnumerable<AttachmentWarrantXref> GetAttachmentWarrantXrefs(int fileId)
+        {
+            IEnumerable<AttachmentWarrantXref> t;
+            using (IDataContext ctx = DataContext.Instance())
+            {
+                var rep = ctx.GetRepository<AttachmentWarrantXref>();
+                t = rep.Find("Where FileID = @0", fileId).ToList();
+            }
+            return t;
+        }
+
         public AttachmentWarrantXref GetAttachmentWarrantXref(int fileId, int warrantId)
         {
             AttachmentWarrantXref t;

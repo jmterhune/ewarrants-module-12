@@ -54,6 +54,10 @@ namespace tjc.Modules.eWarrants.Handlers
                             throw new ArgumentException("Invalid file ID for deletion.");
 
                         var ctl = new AttachmentController();
+                        // Only the uploader (or a site admin) may delete an attachment.
+                        Attachment existing = ctl.GetAttachment(fileId);
+                        if (existing == null || (existing.UserID != objUser.UserID && !WarrantAccess.IsSiteAdmin(objUser)))
+                            throw new UnauthorizedAccessException("You can only delete your own attachments.");
                         ctl.DeleteAttachment(fileId);
                         context.Response.ContentType = "text/plain";
                         context.Response.Write("Success");

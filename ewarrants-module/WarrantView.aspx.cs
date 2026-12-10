@@ -311,6 +311,37 @@ namespace tjc.Modules.eWarrants
             return clientIp;
         }
 
+        // Code-level authorization on every request, including postbacks and viewer callbacks
+        // (see CVE-2026-105519): only an approved judge on the warrant's own module may open it here.
+        // It runs in OnInit so it ends the request before Page_Load and before any postback event.
+        protected override void OnInit(EventArgs e)
+        {
+            base.OnInit(e);
+            UserInfo signedInUser = WarrantAccess.GetSignedInUser(Context);
+            if (signedInUser == null)
+            {
+                Response.Redirect("/", true);
+                return;
+            }
+            int requestedWarrantId = 0;
+            try
+            {
+                Int32.TryParse(encryptor.QueryStringDecode(Request.QueryString["enc"] ?? "", signedInUser.Username), out requestedWarrantId);
+            }
+            catch
+            {
+                requestedWarrantId = 0;
+            }
+            Warrant requestedWarrant = requestedWarrantId > 0 ? new WarrantController().GetWarrant(requestedWarrantId) : null;
+            if (!WarrantAccess.CanReviewWarrant(signedInUser, requestedWarrant))
+            {
+                Response.Clear();
+                Response.StatusCode = 403;
+                Response.Write("Access denied.");
+                Response.End();
+            }
+        }
+
         protected void Page_Load(object sender, EventArgs e)
         {
             try
@@ -462,6 +493,8 @@ namespace tjc.Modules.eWarrants
                     return returnString;
                 }
                 Int32.TryParse(encryptor.QueryStringDecode(enc, objUser.Username), out warrantId);
+                if (!WarrantAccess.CanReviewWarrant(objUser, new WarrantController().GetWarrant(warrantId)))
+                    return "0|You do not have access to this warrant.";
 
                 InitializeProperties();
                 var ctl = new WarrantController();
@@ -624,6 +657,8 @@ namespace tjc.Modules.eWarrants
                     return returnString;
                 }
                 Int32.TryParse(encryptor.QueryStringDecode(enc, objUser.Username), out warrantId);
+                if (!WarrantAccess.CanReviewWarrant(objUser, new WarrantController().GetWarrant(warrantId)))
+                    return "0|You do not have access to this warrant.";
                 CancelCheckout(true);
             }
             catch (Exception ex)
@@ -650,6 +685,8 @@ namespace tjc.Modules.eWarrants
                     return returnString;
                 }
                 Int32.TryParse(encryptor.QueryStringDecode(enc, objUser.Username), out warrantId);
+                if (!WarrantAccess.CanReviewWarrant(objUser, new WarrantController().GetWarrant(warrantId)))
+                    return "0|You do not have access to this warrant.";
                 InsertDocumentId(warrantId);
                 var ctl = new WarrantController();
                 Warrant objwarrant = ctl.GetWarrant(warrantId);
