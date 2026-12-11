@@ -278,8 +278,33 @@ function SetViewerWidth() {
     $('.atala-document-viewer').css('width', _initialViewerWidth);
     $('#_containerThumbs').height($(".inner-viewer").height());
 }
+// The server burns an image annotation (signature/initial) using the size it had when it was first
+// created, not the size/position the user drew or dragged it to, so a drawn signature came out tiny
+// and faint (or was lost under the date stamp) in the saved document. Re-creating each image
+// annotation from its current on-screen geometry right before saving makes the saved page match what
+// the judge sees. They are re-created before the date stamp is added so the date stays on top.
+function rebuildImageAnnotations() {
+    var pageCount = _viewer.getDocumentInfo().count;
+    if (!(pageCount > 0)) return;
+    for (var p = 0; p < pageCount; p++) {
+        var annos = _viewer.annotations.getFromPage(p);
+        if (!annos) continue;
+        var rebuilt = [];
+        for (var i = annos.length - 1; i >= 0; i--) {
+            var a = annos[i];
+            if (a.type !== 'image') continue;
+            var config = { 'type': 'image', 'name': a.name, 'x': a.x, 'y': a.y, 'width': a.width, 'height': a.height, 'src': a.src };
+            if (a.rotation) config.rotation = a.rotation;
+            rebuilt.unshift(config);
+            _viewer.annotations.deleteFromPage(p, i);
+        }
+        for (var j = 0; j < rebuilt.length; j++)
+            _viewer.annotations.createOnPage(rebuilt[j], p);
+    }
+}
 function SaveFile() {
     try {
+        rebuildImageAnnotations();
         attachDateToSignatures();
         burnAllAnnos();
         _viewer.save('', 'tif', { id: _warrantId }, "");
@@ -292,6 +317,7 @@ function SaveFile() {
 }
 function RejectFile() {
     try {
+        rebuildImageAnnotations();
         burnAllAnnos();
         _viewer.save('', 'tif', { id: _warrantId }, "");
     } catch (e) {
