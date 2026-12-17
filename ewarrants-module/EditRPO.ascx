@@ -42,11 +42,6 @@
             <asp:RequiredFieldValidator ID="valDefendant" ControlToValidate="txtRespondent"
                 CssClass="dnnFormMessage dnnFormError" Display="Dynamic" ErrorMessage="Please enter the Respondent's Name" runat="server" />
         </div>
-        <div class="dnnFormItem">
-            <div class="formFieldAdjust">
-                <a href="#" id="lnkMajorCrime" class="btn btn-info btn-sm" role="button">View Major Crime Offenses</a>
-            </div>
-        </div>
         <div id="divCounty" runat="server" class="dnnFormItem tjcToggleCountyList">
             <dnn:Label ID="lblCounty" runat="server" ControlName="drpCounty" Text="County" Suffix=":" CssClass="dnnFormRequired" HelpText="Select County"></dnn:Label>
             <asp:DropDownList ID="drpCounty" runat="server" onchange="ClearOffenseList()" TabIndex="3"></asp:DropDownList>
@@ -127,78 +122,6 @@
             <asp:LinkButton ID="cmdCancel" OnClick="cmdCancel_Click" runat="server" Text="Cancel" CausesValidation="false" CssClass="btn btn-danger" />
         </li>
     </ul>
-</div>
-<style>
-    #majorCrimeModal .modal-dialog { display: flex; align-items: center; min-height: calc(100% - 60px); }
-    #majorCrimeModal .modal-content { width: 100%; }
-</style>
-<div class="modal" id="majorCrimeModal" tabindex="-1" role="dialog" aria-labelledby="majorCrimeModalTitle" aria-hidden="true">
-<div class="modal-dialog modal-lg" role="document">
-<div class="modal-content">
-<div class="modal-header">
-    <h5 class="modal-title" id="majorCrimeModalTitle">Major Crime Offenses</h5>
-    <button type="button" class="close majorCrimeClose" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-</div>
-<div class="modal-body">
-    <p>Review the offenses below, as listed in <a href="https://www.jud12.flcourts.org/Documents/Administrative-Orders/Administrative-Order-Viewer/aid/713" target="_blank" rel="noopener noreferrer">AO 2026-17b.3</a>, to determine whether this RPO qualifies as a Major Crime.</p>
-    <table class="table table-striped table-bordered">
-        <caption class="sr-only visually-hidden">Major Crime offenses and Florida Statutes listed in AO 2026-17b.3</caption>
-        <thead>
-            <tr>
-                <th scope="col">Categories of Offenses</th>
-                <th scope="col">Florida Statute</th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr>
-                <td>1. Homicide offenses, including attempts, solicitation, and conspiracy.<br />
-                    Includes: DUI manslaughter; BUI manslaughter; Leaving the scene of a crash involving death</td>
-                <td>&sect;782.04, &sect;782.07, &sect;782.051, &amp; &sect;782.071; &sect;316.193(3); &sect;327.35(3); &sect;316.027(2)(c)</td>
-            </tr>
-            <tr>
-                <td>2. Sexual battery and attempted sexual battery</td>
-                <td>&sect;794.011</td>
-            </tr>
-            <tr>
-                <td>3. Lewd or Lascivious offenses, limited to offenses classified as second-degree felonies or higher</td>
-                <td>&sect;800.04</td>
-            </tr>
-            <tr>
-                <td>4. Child Pornography / Sexual Performance by a Child</td>
-                <td>&sect;827.071</td>
-            </tr>
-            <tr>
-                <td>5. Aggravated Child Abuse</td>
-                <td>&sect;827.03(2)(a)-(b)</td>
-            </tr>
-            <tr>
-                <td>6. Armed Robbery and Home-Invasion Robbery</td>
-                <td>&sect;812.13(2)(a)-(b) and &sect;812.135</td>
-            </tr>
-            <tr>
-                <td>7. Aggravated Battery with a Firearm</td>
-                <td>&sect;784.045</td>
-            </tr>
-            <tr>
-                <td>8. Carjacking</td>
-                <td>&sect;812.133</td>
-            </tr>
-            <tr>
-                <td>9. Kidnapping</td>
-                <td>&sect;787.01</td>
-            </tr>
-            <tr>
-                <td>10. Arson of a Dwelling or Occupied Structure</td>
-                <td>&sect;806.01(1)</td>
-            </tr>
-        </tbody>
-    </table>
-</div>
-<div class="modal-footer">
-    <button type="button" class="btn btn-primary majorCrimeClose">Close</button>
-</div>
-</div>
-</div>
 </div>
 <script type="text/javascript">  var submit = 0;
     var moduleId = <%=ModuleId%>;
@@ -425,13 +348,6 @@
 
         $(".tjcShowText").click(function (e) { $(".tjcToggleDisplay").toggle(); });
 
-        $("#majorCrimeModal").appendTo("body");
-        $(".majorCrimeClose").click(function () { $("#majorCrimeModal").modal("hide"); });
-        $("#lnkMajorCrime").click(function (e) {
-            e.preventDefault();
-            ShowMajorCrimeOffenses();
-        });
-
         // Auto Select County if only one available
         if ($("#<%=drpCounty.ClientID%> option").length <= 2) {
             $(".tjcToggleCountyList").hide()
@@ -446,9 +362,6 @@
     function ClearOffenseList() {
         $(".tjcToggleJudgeList").hide();
         FillJudges();
-    }
-    function ShowMajorCrimeOffenses() {
-        $("#majorCrimeModal").modal("show");
     }
     function ShowAlert(title, text) {
         $.dnnAlert({
